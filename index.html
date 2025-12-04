@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UPR物流クイズ (Pro版)</title>
+    <style>
+        :root {
+            --primary-color: #004098; /* UPR Blue */
+            --accent-color: #00897B;
+            --bg-color: #f0f2f6;
+            --card-bg: #ffffff;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        .category-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 15px;
+            color: white;
+            font-size: 0.85rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            background-color: var(--primary-color);
+        }
+
+        .question-text {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 25px;
+            line-height: 1.5;
+            text-align: left;
+        }
+
+        .options-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button.option-btn {
+            background-color: white;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            width: 100%;
+            color: var(--text-color);
+        }
+
+        button.option-btn:hover:not(:disabled) {
+            background-color: #e3f2fd;
+            border-color: var(--primary-color);
+        }
+
+        button.option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        /* 正解・不正解時のスタイル */
+        button.option-btn.correct {
+            background-color: #d4edda;
+            border-color: #28a745;
+            color: #155724;
+        }
+
+        button.option-btn.wrong {
+            background-color: #f8d7da;
+            border-color: #dc3545;
+            color: #721c24;
+        }
+
+        .feedback-area {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            background-color: #f8f9fa;
+            text-align: left;
+            display: none; /* 初期は非表示 */
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background-color: #e0e0e0;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background-color: var(--primary-color);
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* 画面ごとの切り替え用 */
+        #start-screen, #quiz-screen, #result-screen {
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="start-screen">
+        <h1>🚛 UPR物流クイズ</h1>
+        <p>物流事業・IoT・アシストスーツなどの<br>専門知識を問うプロフェッショナル編</p>
+        <p style="color: #666; font-size: 0.9rem;">収録ストック: 150問以上 (自動生成)</p>
+        <button class="btn-primary" onclick="startGame()">クイズを開始する</button>
+    </div>
+
+    <div id="quiz-screen" class="hidden">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+            <span id="question-number">Q. 1 / 10</span>
+            <span id="current-score">Score: 0</span>
+        </div>
+        <div class="progress-bar">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+
+        <div>
+            <span id="category-badge" class="category-badge">カテゴリ</span>
+        </div>
+        
+        <div id="question-text" class="question-text">ここに問題が表示されます</div>
+
+        <div id="options-container" class="options-grid">
+            </div>
+
+        <div id="feedback-area" class="feedback-area">
+            <h3 id="feedback-title"></h3>
+            <p><strong>正解:</strong> <span id="correct-answer-text"></span></p>
+            <p><strong>解説:</strong> <br><span id="explanation-text"></span></p>
+            <button class="btn-primary" id="next-btn" onclick="nextQuestion()">次の問題へ</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h1>結果発表</h1>
+        <div style="font-size: 3rem; font-weight: bold; color: var(--primary-color); margin: 20px 0;">
+            <span id="final-score">0</span> / 10
+        </div>
+        <p id="result-message" style="font-size: 1.2rem; margin-bottom: 30px;"></p>
+        <button class="btn-primary" onclick="startGame()">もう一度挑戦する</button>
+    </div>
+</div>
+
+<script>
+    // --- 1. データセット (Pythonコードと同じ種データ) ---
+    const LOGISTICS_DATA = [
+        {c: "パレット規格", q: "UPRが主力とする「T11型」パレットのサイズは？", a: "1100×1100mm", o: ["1200×1000mm", "1100×1100mm", "1200×800mm", "1400×1100mm"], e: "JIS規格でも定められている、日本国内で最も汎用性の高いサイズです。"},
+        {c: "パレット素材", q: "UPRのレンタルパレットで主流となっている「プラスチックパレット」の主な利点は？", a: "耐久性と衛生面", o: ["購入コストの安さ", "耐久性と衛生面", "修繕のしやすさ", "焼却時の熱量"], e: "木製に比べて腐食やカビに強く、洗浄が可能で長寿命なためレンタルに適しています。"},
+        {c: "システム", q: "UPRが提供する、パレットを複数の企業で共有・循環させる仕組みの名称は？", a: "パレットプールシステム", o: ["ワンウェイパレット", "パレットプールシステム", "クローズドシステム", "買取運用システム"], e: "「標準化」と「共同利用」により、物流全体の効率化と環境負荷低減を実現します。"},
+        {c: "用語", q: "パレットレンタルのメリットの一つ「オフバランス効果」とは何か？", a: "資産計上が不要になること", o: ["パレットが軽くなること", "資産計上が不要になること", "トラックの積載率向上", "倉庫の床面積削減"], e: "自社資産として保有しないため、バランスシートのスリム化（ROA向上）に寄与します。"},
+        {c: "運用", q: "レンタルパレットの返却やメンテナンスを行う拠点の通称は？", a: "デポ (Depot)", o: ["ポート", "デポ (Depot)", "ベース", "ターミナル"], e: "全国各地にあるデポネットワークが、パレットプールの循環を支えています。"},
+        {c: "運用", q: "パレット輸送において、フォークリフトの爪を差し込む穴の数が「4方向」にあるパレットの特徴は？", a: "どの方向からも作業が可能", o: ["強度が最も高い", "どの方向からも作業が可能", "長辺方向からのみ作業可能", "自動倉庫専用"], e: "4方差しパレットは、狭い倉庫内やトラックへの積み込み時に取り回しが容易です。"},
+        {c: "運用", q: "UPRが推奨する「一貫パレチゼーション」とはどのような輸送形態か？", a: "発地から着地までパレットに載せたまま輸送する", o: ["途中で何度も積み替える", "発地から着地までパレットに載せたまま輸送する", "パレットを使わず手積みする", "全て航空機で輸送する"], e: "積み替え作業（手荷役）を無くすことで、労働時間削減と破損リスク低減を実現します。"},
+        
+        // IoT関連
+        {c: "IoT製品", q: "UPRの「スマートパレット」に搭載されている識別タグの種類は？", a: "アクティブRFIDタグ", o: ["QRコード", "バーコード", "パッシブRFIDタグ", "アクティブRFIDタグ"], e: "自ら電波を発信するアクティブタグにより、遠距離・多数一括読み取りが可能です。"},
+        {c: "IoT技術", q: "UPRの追跡サービス「なんつい」が主に利用する通信網は？", a: "携帯電話網 (LTE/LPWA)", o: ["Wi-Fiのみ", "Bluetoothのみ", "携帯電話網 (LTE/LPWA)", "衛星通信のみ"], e: "GPSで位置を測位し、携帯電話網を使ってデータをクラウドへ送信します。"},
+        {c: "IoTアプリ", q: "スマホのカメラでパレット等の「丸い穴」や「隙間」を認識して数を数えるアプリは？", a: "パレットファインダー", o: ["カウントマスター", "パレットファインダー", "AIチェッカー", "ロジスカウター"], e: "AI画像認識技術を用い、棚卸し業務の時間を大幅に削減します。"},
+        {c: "IoTサービス", q: "国際物流において、コンテナ内部の温度や衝撃を監視するサービスは？", a: "ワールドキーパー", o: ["グローバルアイ", "ワールドキーパー", "オーシャンモニター", "海外なんつい"], e: "国を跨ぐ輸送でも、リアルタイムに近い状態で貨物のステータスを可視化します。"},
+        {c: "IoT技術", q: "HACCP対応パッケージ「UPR HACCP」が自動化する主な業務は？", a: "温度記録の自動化", o: ["トラックの配車", "温度記録の自動化", "従業員の勤怠管理", "在庫の自動発注"], e: "食品衛生管理で必須となる温度記録をIoTセンサで自動化・帳票化します。"},
+        {c: "IoTソリューション", q: "車両検知システムにおいて、車両ナンバーを読み取るために使われる技術は？", a: "AI画像解析 (OCR)", o: ["ETCセンサー", "地磁気センサー", "AI画像解析 (OCR)", "赤外線遮断センサー"], e: "カメラ映像からナンバープレートをAIで解析し、入退場管理を行います。"},
+        {c: "IoT技術", "q": "物流IoTにおける「LPWA」通信の特徴として正しいものは？", a: "省電力・長距離通信", o: ["高速・大容量通信", "省電力・長距離通信", "短距離・高セキュリティ", "動画伝送に最適"], e: "Low Power Wide Areaの略。電池駆動のIoTデバイスに適した通信規格です。"},
+
+        // アシストスーツ
+        {c: "アシストスーツ", q: "UPRのアシストスーツブランド「サポートジャケット」シリーズの主な機能は？", a: "腰部負担の軽減", o: ["腕力の増強", "脚力の強化", "腰部負担の軽減", "握力の補助"], e: "「第二の背骨」のような機構で、前屈み姿勢や持ち上げ動作時の腰の負担を減らします。"},
+        {c: "製品名", q: "サポートジャケットシリーズの中で、電力を使わない「パッシブ型」の代表的モデルは？", a: "Bb+ PRO / FIT", o: ["Ep+ ROBO", "Bb+ PRO / FIT", "Cyberdyne HAL", "Muscle Suit"], e: "「Bb+（ビービープラス）」シリーズは、独自のマッスルベルトとボーンのみで効果を発揮します。"},
+        {c: "製品特徴", q: "サポートジャケット「Ep+ ROBO」の特徴として正しいものは？", a: "モーターによる動力補助がある", o: ["電力を使わない", "モーターによる動力補助がある", "水中専用である", "医療機器である"], e: "モーターとセンサーを搭載し、動きに合わせてアクティブに補助を行うハイブリッド型です。"},
+        {c: "活用現場", q: "アシストスーツが物流現場で特に推奨される作業シーンは？", a: "荷物の積み下ろし・ピッキング", o: ["長距離運転", "事務作業", "荷物の積み下ろし・ピッキング", "フォークリフト操作"], e: "中腰姿勢が続く作業や、重量物の持ち上げ頻度が高い現場で効果を発揮します。"},
+        {c: "構造", q: "サポートジャケットBb+などが採用している「フォームナビ機能」の役割は？", a: "良い姿勢（作業姿勢）へ誘導する", o: ["強制的に筋肉を収縮させる", "良い姿勢（作業姿勢）へ誘導する", "体温を上昇させる", "心拍数を計測する"], e: "腰への負担が少ない理想的な姿勢を保てるよう、ベルトの張力でサポートします。"},
+
+        // マテハン
+        {c: "マテハン", q: "カゴ車とも呼ばれ、キャスター付きで荷物を運搬できる格子状の機器は？", a: "ロールボックスパレット", o: ["メッシュパレット", "ネスティングラック", "ロールボックスパレット", "ハンドリフト"], e: "トラックへの積み込みや店舗納品で広く使われるレンタル機器の一つです。"},
+        {c: "マテハン", q: "商品を立体的に保管でき、使用しない時は重ねて収納できるラックは？", a: "ネスティングラック", o: ["パレットラック", "ネスティングラック", "中量棚", "移動ラック"], e: "「ネステナー」とも呼ばれ、倉庫の保管効率を柔軟に高めることができます。"},
+        {c: "マテハン", q: "細かい部品やバラ物を入れて段積み保管できる金網状の容器は？", a: "メッシュパレット", o: ["ロールボックス", "メッシュパレット", "フレコンバッグ", "プラスチックコンテナ"], e: "「パレティーナ」とも呼ばれ、強度があり内容物が見えるのが特徴です。"},
+        {c: "マテハン", q: "倉庫内作業で、パレットを少しだけ持ち上げて手動で移動させる機器は？", a: "ハンドパレットトラック", o: ["フォークリフト", "ハンドパレットトラック", "台車", "コンベヤ"], e: "免許不要で扱えるため、多くの物流現場に常備されています。"},
+        
+        // 業界トレンド
+        {c: "業界課題", q: "「物流2024年問題」の核心的な要因は何か？", a: "ドライバーの時間外労働規制の適用", o: ["燃料価格の高騰", "車両価格の上昇", "ドライバーの時間外労働規制の適用", "高速道路の速度制限緩和"], e: "労働時間の制限により、従来の長距離輸送や手荷役作業の維持が困難になる問題です。"},
+        {c: "対策", q: "2024年問題対策として、トラックの待ち時間を削減するためのUPRのソリューションは？", a: "車両入退場管理システム", o: ["ドライバーの増員", "車両入退場管理システム", "トラックの大型化", "倉庫の無人化"], e: "受付や呼び出しをデジタル化し、待機時間の可視化と削減を図ります。"},
+        {c: "対策", q: "「ホワイト物流」推進運動において推奨されている取り組みは？", a: "パレット活用の推進", o: ["手積みの推奨", "パレット活用の推進", "配送回数の増加", "翌日配送の義務化"], e: "ドライバーの荷役負担を減らすため、パレット輸送への切り替えが推奨されています。"},
+        {c: "用語", q: "物流において、帰り荷がなく空の状態でトラックが走ることを何というか？", a: "空車走行（空荷走行）", o: ["デッドラン", "空車走行（空荷走行）", "フリーラン", "エコドライブ"], e: "物流効率化において、この空車走行をいかに減らすか（実車率の向上）が課題です。"},
+        
+        // 専門用語
+        {c: "詳細知識", q: "UPRのサポートジャケットBb+ FITの重量はおよそどのくらいか？", a: "約0.6kg (600g)", o: ["約3.0kg", "約0.6kg (600g)", "約5.0kg", "約100g"], e: "非常に軽量で、衣服のように長時間着用できるのが特徴です。"},
+        {c: "詳細知識", q: "RFIDタグにおいて、パレット等の金属や水分に影響されにくい周波数帯は？", a: "UHF帯（920MHz帯）", o: ["マイクロ波", "HF帯", "UHF帯（920MHz帯）", "LF帯"], e: "物流分野のRFIDでは、通信距離と環境性能のバランスが良いUHF帯が主流です。"},
+        {c: "詳細知識", q: "UPRが提供するカーシェア予約システムの、物流業界での主な用途は？", a: "配送用車両の共同利用・管理", o: ["観光バスの予約", "配送用車両の共同利用・管理", "個人のマイカー管理", "タクシー配車"], e: "繁忙期に車両をシェアしたり、配送パートナー間で車両を融通する仕組みに活用されます。"},
+        {c: "詳細知識", q: "パレットの「静荷重」とはどのような状態での耐荷重か？", a: "平らな床に置いて動かさない状態", o: ["フォークリフトで持ち上げた状態", "平らな床に置いて動かさない状態", "ラックに載せた状態", "輸送中の振動がある状態"], e: "これに対し、持ち上げた状態は「動荷重」と呼びます。"},
+        {c: "詳細知識", q: "レンタルパレットの紛失を防ぐために、契約企業が行うべき重要な管理は？", a: "受払管理（移動履歴の記録）", o: ["パレットの塗装", "受払管理（移動履歴の記録）", "パレットへの名前記入", "GPSの全数取り付け"], e: "いつ、どこへ、何枚移動したかを記録することが、紛失防止の第一歩です。"},
+    ];
+
+    // --- 2. 状態変数 ---
+    let currentQuestions = [];
+    let currentQuestionIndex = 0;
+    let score = 0;
+    const NUM_QUESTIONS = 10;
+
+    // --- 3. ロジック関数 (Python移植) ---
+
+    // 配列をシャッフルする関数 (Fisher-Yates)
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    // 問題生成ロジック
+    function generateQuiz() {
+        const selectedTopics = shuffleArray([...LOGISTICS_DATA]).slice(0, NUM_QUESTIONS);
+        const quiz = [];
+
+        selectedTopics.forEach(item => {
+            // 1つのトピックからランダムに形式を選ぶ (0:通常, 1:逆引, 2:TF True, 3:TF False, 4:用語定義)
+            let possibleTypes = [0, 2, 4]; // 基本は通常、TF(True)、定義
+            
+            // 逆引きが可能か？ (正解が選択肢に含まれる)
+            if (item.o.includes(item.a)) {
+                possibleTypes.push(1);
+            }
+            // TF(False)が可能か？ (誤答がある)
+            if (item.o.length > 1) {
+                possibleTypes.push(3);
+            }
+
+            const type = possibleTypes[Math.floor(Math.random() * possibleTypes.length)];
+            let qObj = {};
+
+            switch(type) {
+                case 0: // 通常
+                    qObj = {
+                        type: "通常",
+                        cat: item.c,
+                        q: item.q,
+                        a: item.a,
+                        opts: shuffleArray([...item.o]),
+                        exp: item.e
+                    };
+                    break;
+                case 1: // 逆引き
+                    // 他の問題の質問文を誤答として持ってくる
+                    const otherQs = LOGISTICS_DATA.filter(d => d.q !== item.q).map(d => d.q);
+                    const wrongQs = shuffleArray(otherQs).slice(0, 3);
+                    const revOpts = shuffleArray([...wrongQs, item.q]);
+                    qObj = {
+                        type: "逆引",
+                        cat: item.c + " (逆引)",
+                        q: `物流用語や製品に関する質問です。<br>答えが「<strong>${item.a}</strong>」となる質問はどれ？`,
+                        a: item.q,
+                        opts: revOpts,
+                        exp: `「${item.q}」に対する答えが「${item.a}」です。`
+                    };
+                    break;
+                case 2: // TF True
+                    qObj = {
+                        type: "正誤",
+                        cat: item.c + " (正誤)",
+                        q: `【${item.c}に関する正誤】<br>次の記述は正しいか？<br>「${item.q}の正解は『${item.a}』である。」`,
+                        a: "正しい",
+                        opts: ["正しい", "誤り"],
+                        exp: item.e
+                    };
+                    break;
+                case 3: // TF False
+                    const wrongAs = item.o.filter(o => o !== item.a);
+                    const fake = wrongAs[Math.floor(Math.random() * wrongAs.length)];
+                    qObj = {
+                        type: "正誤",
+                        cat: item.c + " (正誤)",
+                        q: `【${item.c}に関する正誤】<br>次の記述は正しいか？<br>「${item.q}の正解は『${fake}』である。」`,
+                        a: "誤り",
+                        opts: ["正しい", "誤り"],
+                        exp: `いいえ、正しくは「${item.a}」です。<br>${item.e}`
+                    };
+                    break;
+                case 4: // 用語定義
+                    qObj = {
+                        type: "定義",
+                        cat: "知識確認",
+                        q: `UPRの物流事業において、<br>『${item.e}』<br>という特徴を持つ用語・製品はどれ？`,
+                        a: item.a,
+                        opts: shuffleArray([...item.o]),
+                        exp: `解説文の内容は「${item.a}」の説明です。`
+                    };
+                    break;
+            }
+            quiz.push(qObj);
+        });
+
+        return shuffleArray(quiz);
+    }
+
+    // --- 4. 画面操作 ---
+
+    function startGame() {
+        score = 0;
+        currentQuestionIndex = 0;
+        currentQuestions = generateQuiz();
+        
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.add('hidden');
+        document.getElementById('quiz-screen').classList.remove('hidden');
+        
+        showQuestion();
+    }
+
+    function showQuestion() {
+        const qData = currentQuestions[currentQuestionIndex];
+        
+        // 進捗とスコア
+        document.getElementById('question-number').textContent = `Q. ${currentQuestionIndex + 1} / ${NUM_QUESTIONS}`;
+        document.getElementById('current-score').textContent = `Score: ${score}`;
+        document.getElementById('progress-fill').style.width = `${((currentQuestionIndex) / NUM_QUESTIONS) * 100}%`;
+
+        // 問題文とカテゴリ
+        document.getElementById('category-badge').textContent = qData.cat;
+        
+        // カテゴリ色分け
+        const badge = document.getElementById('category-badge');
+        if(qData.cat.includes("IoT")) badge.style.backgroundColor = "#00897B";
+        else if(qData.cat.includes("アシスト")) badge.style.backgroundColor = "#F57C00";
+        else if(qData.cat.includes("マテハン")) badge.style.backgroundColor = "#5D4037";
+        else badge.style.backgroundColor = "#004098";
+
+        document.getElementById('question-text').innerHTML = qData.q;
+
+        // 選択肢生成
+        const optsContainer = document.getElementById('options-container');
+        optsContainer.innerHTML = '';
+        
+        qData.opts.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.textContent = opt;
+            btn.onclick = () => checkAnswer(opt, btn);
+            optsContainer.appendChild(btn);
+        });
+
+        // フィードバックエリアをリセット
+        document.getElementById('feedback-area').style.display = 'none';
+        
+        // 最終問題ならボタンのテキストを変える
+        const nextBtn = document.getElementById('next-btn');
+        nextBtn.textContent = (currentQuestionIndex === NUM_QUESTIONS - 1) ? "結果を見る" : "次の問題へ";
+    }
+
+    function checkAnswer(selectedOpt, btnElement) {
+        const qData = currentQuestions[currentQuestionIndex];
+        const isCorrect = (selectedOpt === qData.a);
+        
+        // ボタンの無効化と色付け
+        const buttons = document.querySelectorAll('.option-btn');
+        buttons.forEach(btn => {
+            btn.disabled = true;
+            if (btn.textContent === qData.a) {
+                btn.classList.add('correct'); // 正解を緑に
+            }
+        });
+
+        if (isCorrect) {
+            score++;
+            document.getElementById('current-score').textContent = `Score: ${score}`;
+            document.getElementById('feedback-title').innerHTML = "⭕ 正解！";
+            document.getElementById('feedback-title').style.color = "#28a745";
+        } else {
+            btnElement.classList.add('wrong'); // 間違いを赤に
+            document.getElementById('feedback-title').innerHTML = "❌ 不正解...";
+            document.getElementById('feedback-title').style.color = "#dc3545";
+        }
+
+        // 解説表示
+        document.getElementById('correct-answer-text').textContent = qData.a;
+        document.getElementById('explanation-text').innerHTML = qData.exp;
+        document.getElementById('feedback-area').style.display = 'block';
+    }
+
+    function nextQuestion() {
+        currentQuestionIndex++;
+        if (currentQuestionIndex < NUM_QUESTIONS) {
+            showQuestion();
+        } else {
+            showResult();
+        }
+    }
+
+    function showResult() {
+        document.getElementById('quiz-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        
+        document.getElementById('final-score').textContent = score;
+        
+        const msgElement = document.getElementById('result-message');
+        if (score === NUM_QUESTIONS) {
+            msgElement.innerHTML = "🏆 <strong>物流マイスター認定！</strong><br>完璧な知識です。";
+        } else if (score >= NUM_QUESTIONS * 0.7) {
+            msgElement.innerHTML = "🚛 <strong>優秀です！</strong><br>現場で即戦力となる知識をお持ちです。";
+        } else {
+            msgElement.innerHTML = "📦 <strong>修行あるのみ！</strong><br>もう一度復習して高得点を目指しましょう。";
+        }
+    }
+
+</script>
+
+</body>
+</html>
